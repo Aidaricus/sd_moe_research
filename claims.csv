@@ -1,0 +1,17 @@
+утверждение,страница,как проверено,итог
+"В MoE-моделях позиции в одном speculative pass обращаются к разным множествам весов",1,прямая цитата из Introduction (стр. 1, абзац 2): «positions within a single speculative pass can access entirely different sets of weights»,подтверждено
+"¯Ur — strongest single predictor latency с R²=0.787",12,Table A2: ¯Ur OOS R² = 0.787±0.026,подтверждено
+"Коэффициент α скачет с ~0.08 (K≤3) до ~0.27 (K≥4) на границе m=4/5",15,Table A4: α=0.0839 при K=1, α=0.2675 при K=4; отношение ~3.2,подтверждено
+"Oracle принудительно ограничивает среднюю длину черновика (~2.8) при Lmax=12",7,Section 5.1, Fig. 2: «the Oracle forcibly caps the average generated draft length at ≈2.8»,подтверждено
+"SSP-формулировка: состояние — позиция i в reference-последовательности, действие — выбор k, переход — i+a+1",5,Section 4.1, MDP formalization: state/action/transitions/termination,подтверждено
+"Counterfactual simulation junk tails: искусственные суффиксы с ошибкой на позиции a для измерения U(i,k,a)",6,Section 4.2, 4 шага описания junk tails,подтверждено
+"Bellman equation: dp[i] = min_k sum_a P(a|k) * (Cost(i,k,a) + dp[min(i+a+1,N)])",6,Section 4.3, Eq. (8),подтверждено
+"Delta Space: rejected candidates образуют линейную границу через начало координат",8,Section 5.2, Fig. 3: «edges of the rejected-point clouds line up along a single line passing through the origin»,подтверждено
+"Квадранты II и IV строго пусты (strict monotonicity)",8,Section 5.2, пункт 1: «upper-left and lower-right quadrants... are completely empty»,подтверждено
+"Решение: early exit при пересечении constant slope barrier, без тяжёлых предиктивных моделей",8,Section 5.2, пункт 3: «does not require heavy predictive models. It suffices to estimate the marginal cost... If this ratio breaks through the constant slope barrier, the algorithm should immediately halt draft generation (early exit)»,подтверждено
+"Оценка скорости: speedup S = Cost_AR / dp[0] — upper bound для sequence-preserving SD",6,Section 4.3: «represents an efficiency limit only for reproducing this specific text»,подтверждено
+"Диапазон R² ¯Ur по категориям: от 0.60 (humanities/writing) до 0.87 (code_math)",14,Table A3: code_math R²=0.870, humanities R²=0.602,подтверждено
+"Стандартизированная связь TT с ¯Ur растёт от 0.20σ (K=1) до 0.93σ (K=10)",13,Section A.5: «grows monotonically from 0.20σ at K=1 to 0.93σ at K=10»,подтверждено
+"Объём данных: 925 752 speculative rounds, 641 generation, SpecBench 560 questions",11,Table A1 + Appendix A.2: «925 752 speculative rounds; 641 generations per run»,подтверждено
+"Без учёта expert cost (α=0) Oracle выбирает более длинный черновик во всех 4 кейсах C1-C4",22,Section B.4, Fig. B4: «without expert cost: k*=5/5/7/8 vs full objective k*=4/4/6/7»,подтверждено
+"При Latin↔Cyrillic transition new experts растут с 2.66 до 3.12 (p<0.05), при mismatch — нет значимого скачка",23,Section B.5, Fig. B5: script change +0.46 [0.26;0.66], mismatch +0.01 [-0.05;0.07],подтверждено
