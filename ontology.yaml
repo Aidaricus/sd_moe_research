@@ -102,3 +102,22 @@ rules:
   - id: R2_ПодтверждённыйРезультат
     description: "Результат достоверен, если проверен независимой верификацией"
     condition: "Результат(?r) ^ Проверка(?v) ^ проверяет(?v, ?r) -> ПодтверждённыйРезультат(?r)"
+
+
+  Автор:
+    description: "Автор научной публикации или создатель метода"
+    properties: [name, openalex_author_id]
+  ЗапросКГрафу:
+    description: "Запрос к внешнему графу знаний (OpenAlex, Wikidata)"
+    properties: [source, retrieved, tool, args, total_found, selected]
+
+relations:
+  цитирует:
+    domain: Источник
+    range: Источник
+  написан:
+    domain: Источник
+    range: Автор
+  найденЗапросом:
+    domain: Источник
+    range: ЗапросКГрафу
