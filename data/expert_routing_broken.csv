@@ -1,4 +1,4 @@
 sample_id,token_index,layer_index,active_experts
-1,0,0,"[3, 14, 25, 41]"
-1,0,,
-1,text_instead_of_int,0,"[3, 8, 14, 22]"
+1,0,0,"[2, 5]"
+1,0,1,"[1, 3, 5]"
+1,0,25,"[0, 7]"

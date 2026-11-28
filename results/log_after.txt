@@ -1,1 +1,1 @@
-УСПЕХ: Файл data/expert_routing_valid.csv соответствует схеме данных.
+УСПЕХ: Файл data/expert_routing_valid.csv соответствует схеме данных и строгим свойствам.
