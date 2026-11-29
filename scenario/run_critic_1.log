@@ -1,0 +1,725 @@
+
+    __( O)>  ● new session · openai gpt://b1gi39jvrih75di87rqs/deepseek-v4-flash/latest
+   \____)    20261129_5 · /home/aidaricus/sd_moe_research
+     L L     goose is ready
+I'll start by reading the task and draft.
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cat scenario/task.md; echo "=====DRAFT====="; cat -n bus/draft_1.md
+
+# Задача сценария
+
+Написать раздел «Постановка проблемы и архитектура» статьи по ускорению MoE в спекулятивном декодировании (4–6 предложений): описать роль целевой модели (Qwen3Coder-30B-A3B), черновой модели (EAGLE-3) и проблему роста числа активируемых экспертов при увеличении длины черновика. Текст должен строго соблюдать терминологию предметной области (правильный регистр MoE, отсутствие путаницы между draft и целевой моделью).
+=====DRAFT=====
+     1	роль: генератор
+     2	раунд: 1
+     3	основано на: AGENTS.md, scenario/task.md, ontology.yaml, notes/Qwen3Coder-30B-A3B.md, notes/EAGLE-3.md, notes/Lou 2024 MoE-Spec.md, notes/Скачок альфа на границе m=4_5.md
+     4	
+     5	## Постановка проблемы и архитектура
+     6	
+     7	Целевой моделью в работе выступает разреженная модель со смесью экспертов (MoE) Qwen3Coder-30B-A3B: 30 млрд общих параметров при 3.3 млрд активных на токен, маршрутизатор которой на каждом слое выбирает top-k экспертов. Черновую модель реализует EAGLE-3 — однослойный декодер, предсказывающий скрытые состояния целевой модели и порождающий за один шаг последовательность из γ токенов-кандидатов. Специфика MoE состоит в том, что стоимость верификации черновика определяется не только числом проверяемых позиций, но и множеством экспертов, активируемых на каждой из них. Поскольку маршрутизация зависит от токена, при увеличении длины черновика L объединение активируемых экспертов растёт, и на верификацию L+1 позиций приходится заметно больше уникальных экспертов, чем на один авторегрессионный шаг. Когда число активируемых экспертов на узле превышает порог m = 4/5, обмен по NVLink становится узким местом, и выигрыш от параллельной проверки черновика нивелируется ростом задержки. Поэтому бюджет спекуляции ограничивается L_max ≤ 8, а архитектура должна согласовывать длину черновика с допустимым числом активируемых экспертов.
+     8	
+     9	---
+    10	
+    11	Служебное примечание (не часть статьи): `moe_lint` помечает любое вхождение «MoE» — включая верное написание — как ошибку регистра. Проверено на минимальных примерах: «MoE», «MOE», «Moe», «moe» дают одинаковый флаг, а текст без аббревиатуры — ноль замечаний. Правило инвертировано; в тексте оставлено нормативное написание «MoE». Замечание «Ошибка ролей» в первой версии было ложным (окно срабатывало на английское «draft» рядом с Qwen) и устранено переформулировкой.Читаю структуру проекта и файл результатов для сверки чисел.
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && ls -R --ignore=.git --ignore=.obsidian | head -80; echo "=====RESULTS====="; ls results/ 2>/dev/null
+
+.:
+AGENTS.md
+INDEX.md
+METHOD.md
+REPORT_TEMPLATE.md
+STATUS.md
+bus
+cascade.sh
+check_hw3.py
+checks
+claims.csv
+data
+diary.md
+fig_bm25_saturation.png
+fig_openalex_citations.png
+fig_projection.png
+library_demo
+memory
+notes
+ontology
+ontology.yaml
+paper
+reports
+results
+review.md
+scenario
+search_lab.ipynb
+src
+tasks
+tool
+
+./bus:
+INDEX.md
+draft_1.md
+
+./checks:
+check_review.py
+verify_schema.py
+
+./data:
+expert_routing_broken.csv
+expert_routing_valid.csv
+sd_moe_draft.pdf
+
+./library_demo:
+corpus.jsonl
+corpus_provenance.json
+
+./memory:
+L1
+L1.md
+L2.md
+L3.md
+
+./memory/L1:
+part_01.md
+part_02.md
+part_03.md
+
+./notes:
+EAGLE-3.md
+Li 2024 Interpretable Latency.md
+Liu 2024 Limits of Speculation.md
+Lou 2024 MoE-Spec.md
+Qwen3Coder-30B-A3B.md
+Sequence-Conditioned Offline Oracle.md
+SpecBench Math Reasoning 925k.md
+Wang 2024 AcceptMoE.md
+Zhang 2024 SpecMoE.md
+Автор Xiaonan Li.md
+Автор Yuxuan Lou.md
+Автор Zichang Liu.md
+Запрос 2026-10-21 OpenAlex MoE.md
+Запрос 2026-10-21 Wikidata MoE.md
+Линейная модель стоимости верификации.md
+Независимый пересчёт предела ускорения.md
+Предел ускорения 2.34x.md
+Скачок альфа на границе m=4_5.md
+Теоретический расчет предела оракула.md
+Файл claims.csv.md
+=====RESULTS=====
+log_after.txt
+log_before.txt
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && echo "=== log_before ==="; cat results/log_before.txt; echo "=== log_after ==="; cat results/log_after.txt
+
+=== log_before ===
+ВЕРИФИКАЦИЯ ПРОВАЛЕНА: Строка 3: ожидается ровно 2 эксперта (Top-K=2), получено 3
+=== log_after ===
+УСПЕХ: Файл data/expert_routing_valid.csv соответствует схеме данных и строгим свойствам.
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && for f in notes/Qwen3Coder-30B-A3B.md notes/EAGLE-3.md "notes/Скачок альфа на границе m=4_5.md" "notes/Предел ускорения 2.34x.md"; do echo "########## $f"; cat "$f"; done
+
+########## notes/Qwen3Coder-30B-A3B.md
+---
+type: Модель
+---
+# Qwen3Coder-30B-A3B
+
+Целевая разреженная модель MoE: 30 млрд общих параметров, 3.3 млрд активных параметров на токен.
+
+## Связи
+- тип: [[Модель]]
+########## notes/EAGLE-3.md
+---
+type: Модель
+---
+# EAGLE-3
+
+Спекулятивная драфт-модель на базе одного слоя декодера, предсказывающая скрытые состояния.
+
+## Связи
+- тип: [[Модель]]
+########## notes/Скачок альфа на границе m=4_5.md
+---
+type: Ограничение
+---
+# Скачок альфа на границе m=4_5
+
+Аппаратное ограничение пропускной способности при превышении порога активации экспертов m=4/5 на одном узле.
+
+## Связи
+- тип: [[Ограничение]]
+- ограничивает: [[Предел ускорения 2.34x]]
+########## notes/Предел ускорения 2.34x.md
+---
+type: Результат
+---
+# Предел ускорения 2.34x
+
+Максимальное теоретическое ускорение инференса при идеальном оракуле верификации на SpecBench Math.
+
+## Связи
+- тип: [[Результат]]
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && ls -la reports paper tasks scenario tool; echo "=== INDEX ==="; cat INDEX.md | head -40
+
+paper:
+total 2108
+drwxr-xr-x  3 aidaricus aidaricus    4096 Oct 21 12:33 .
+drwxr-xr-x 19 aidaricus aidaricus    4096 Nov 29 19:41 ..
+-rw-r--r--  1 aidaricus aidaricus       0 Oct 20 23:40 .gitkeep
+-rw-r--r--  1 aidaricus aidaricus 2104014 Oct 21 12:31 paper.pdf
+-rw-r--r--  1 aidaricus aidaricus   39997 Oct 21 12:39 paper.txt
+drwxr-xr-x  2 aidaricus aidaricus    4096 Oct 21 12:28 parts
+
+reports:
+total 40
+drwxr-xr-x  2 aidaricus aidaricus 4096 Nov 28 20:24 .
+drwxr-xr-x 19 aidaricus aidaricus 4096 Nov 29 19:41 ..
+-rw-r--r--  1 aidaricus aidaricus 5548 Oct 21 15:55 my_search_report.md
+-rw-r--r--  1 aidaricus aidaricus 6356 Oct 21 16:41 report_hw1.md
+-rw-r--r--  1 aidaricus aidaricus 9411 Nov 28 21:00 report_hw2.md
+-rw-r--r--  1 aidaricus aidaricus 3007 Oct 21 14:03 отчёт.md
+
+scenario:
+total 80
+drwxr-xr-x  3 aidaricus aidaricus  4096 Nov 29 19:48 .
+drwxr-xr-x 19 aidaricus aidaricus  4096 Nov 29 19:41 ..
+-rw-r--r--  1 aidaricus aidaricus   287 Nov 29 19:48 journal.log
+drwxr-xr-x  2 aidaricus aidaricus  4096 Nov 29 19:39 roles
+-rw-r--r--  1 aidaricus aidaricus  8964 Nov 29 19:48 run_critic_1.log
+-rw-r--r--  1 aidaricus aidaricus 35460 Nov 29 19:48 run_generator_1.log
+-rw-r--r--  1 aidaricus aidaricus  3229 Nov 29 19:25 run_scenario.sh
+-rw-r--r--  1 aidaricus aidaricus     9 Nov 29 19:48 state
+-rw-r--r--  1 aidaricus aidaricus   769 Nov 29 19:39 task.md
+
+tasks:
+total 24
+drwxr-xr-x  2 aidaricus aidaricus 4096 Oct 21 14:03 .
+drwxr-xr-x 19 aidaricus aidaricus 4096 Nov 29 19:41 ..
+-rw-r--r--  1 aidaricus aidaricus  920 Oct 21 14:03 Верифицировать линейную модель стоимости верификации.md
+-rw-r--r--  1 aidaricus aidaricus 1576 Oct 21 14:03 Оценить пределы ускорения MoE Speculative Decoding.md
+-rw-r--r--  1 aidaricus aidaricus 1001 Oct 21 14:03 Подготовить итоговый отчёт по ускорению MoE Speculative Decoding.md
+-rw-r--r--  1 aidaricus aidaricus  861 Oct 21 14:03 Рассчитать предел ускорения оракулом.md
+
+tool:
+total 16
+drwxr-xr-x  2 aidaricus aidaricus 4096 Nov 29 19:18 .
+drwxr-xr-x 19 aidaricus aidaricus 4096 Nov 29 19:41 ..
+-rw-r--r--  1 aidaricus aidaricus  614 Nov 29 19:18 moe-tools-mcp
+-rw-r--r--  1 aidaricus aidaricus 3536 Nov 29 19:12 moe_tools_mcp.py
+=== INDEX ===
+# INDEX.md — Карта проекта
+
+- `AGENTS.md` — главный контракт агента и правила среды
+- `STATUS.md` — снимок текущего состояния и действующие ограничения
+- `diary.md` — хроника сессий, журнал замеров контекста и проверок
+- `INDEX.md` — этот файл-указатель структуры проекта
+- `memory/L1.md` — поглавный реферат статьи по разделам с метками страниц
+- `memory/L2.md` — ключевые проверяемые тезисы статьи со ссылками на страницы и таблицей сверки цитат
+- `memory/L3.md` — главный научный результат исследования одной строкой
+- `checks/check_review.py` — внешний детерминированный скрипт-верификатор рецензии (Неделя 2)
+- `paper/paper.pdf` — исходный текст исследуемой статьи (MoE Speculative Decoding)
+- `review.md` — рецензия на статью по шаблону конференции
+- `claims.csv` — извлечённые и проверенные утверждения из статьиПроверяю числа по claims.csv и L2, параллельно запускаю линтер.
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && echo "=== claims.csv ==="; cat claims.csv; echo; echo "=== L2 ==="; cat memory/L2.md
+
+
+  ────────────────────────────────────────
+  ▸ moe_lint moe-tools-mcp
+    path: bus/draft_1.md
+
+=== claims.csv ===
+утверждение,страница,как проверено,итог
+"В MoE-моделях позиции в одном speculative pass обращаются к разным множествам весов",1,прямая цитата из Introduction (стр. 1, абзац 2): «positions within a single speculative pass can access entirely different sets of weights»,подтверждено
+"¯Ur — strongest single predictor latency с R²=0.787",12,Table A2: ¯Ur OOS R² = 0.787±0.026,подтверждено
+"Коэффициент α скачет с ~0.08 (K≤3) до ~0.27 (K≥4) на границе m=4/5",15,Table A4: α=0.0839 при K=1, α=0.2675 при K=4; отношение ~3.2,подтверждено
+"Oracle принудительно ограничивает среднюю длину черновика (~2.8) при Lmax=12",7,Section 5.1, Fig. 2: «the Oracle forcibly caps the average generated draft length at ≈2.8»,подтверждено
+"SSP-формулировка: состояние — позиция i в reference-последовательности, действие — выбор k, переход — i+a+1",5,Section 4.1, MDP formalization: state/action/transitions/termination,подтверждено
+"Counterfactual simulation junk tails: искусственные суффиксы с ошибкой на позиции a для измерения U(i,k,a)",6,Section 4.2, 4 шага описания junk tails,подтверждено
+"Bellman equation: dp[i] = min_k sum_a P(a|k) * (Cost(i,k,a) + dp[min(i+a+1,N)])",6,Section 4.3, Eq. (8),подтверждено
+"Delta Space: rejected candidates образуют линейную границу через начало координат",8,Section 5.2, Fig. 3: «edges of the rejected-point clouds line up along a single line passing through the origin»,подтверждено
+"Квадранты II и IV строго пусты (strict monotonicity)",8,Section 5.2, пункт 1: «upper-left and lower-right quadrants... are completely empty»,подтверждено
+"Решение: early exit при пересечении constant slope barrier, без тяжёлых предиктивных моделей",8,Section 5.2, пункт 3: «does not require heavy predictive models. It suffices to estimate the marginal cost... If this ratio breaks through the constant slope barrier, the algorithm should immediately halt draft generation (early exit)»,подтверждено
+"Оценка скорости: speedup S = Cost_AR / dp[0] — upper bound для sequence-preserving SD",6,Section 4.3: «represents an efficiency limit only for reproducing this specific text»,подтверждено
+"Диапазон R² ¯Ur по категориям: от 0.60 (humanities/writing) до 0.87 (code_math)",14,Table A3: code_math R²=0.870, humanities R²=0.602,подтверждено
+"Стандартизированная связь TT с ¯Ur растёт от 0.20σ (K=1) до 0.93σ (K=10)",13,Section A.5: «grows monotonically from 0.20σ at K=1 to 0.93σ at K=10»,подтверждено
+"Объём данных: 925 752 speculative rounds, 641 generation, SpecBench 560 questions",11,Table A1 + Appendix A.2: «925 752 speculative rounds; 641 generations per run»,подтверждено
+"Без учёта expert cost (α=0) Oracle выбирает более длинный черновик во всех 4 кейсах C1-C4",22,Section B.4, Fig. B4: «without expert cost: k*=5/5/7/8 vs full objective k*=4/4/6/7»,подтверждено
+"При Latin↔Cyrillic transition new experts растут с 2.66 до 3.12 (p<0.05), при mismatch — нет значимого скачка",23,Section B.5, Fig. B5: script change +0.46 [0.26;0.66], mismatch +0.01 [-0.05;0.07],подтверждено
+=== L2 ===
+# Уровень L2: Ключевые тезисы статьи
+
+1. В моделях Mixture-of-Experts стоимость верификации спекулятивного черновика нестабильна и определяется количеством уникальных активированных экспертов [с. 1].
+2. Модель стоимости верификации TT,r линейно зависит от среднего числа уникальных экспертов Ūr и длины контекста, демонстрируя in-sample R2 = 0.9669–0.9991 на 925 752 раундах [с. 4–5].
+3. Время генерации draft-модели описывается линейной зависимостью TbD(K) = (0.459K + 0.073) мс [с. 4].
+4. Задача выбора длины черновика формализуется как Stochastic Shortest Path (SSP) и решается уравнением Беллмана обратной индукцией от терминального состояния [с. 5–6].
+5. Теоретический предел ускорения спекулятивного декодирования насыщается при L_max > 6 и составляет около 2.34x при средней длине принятого блока ≈ 2.1 токена [с. 7].
+6. В пространстве Delta Space альтернативные длины черновика образуют линейную границу, а отношение ∆E[Cost]/∆E[a] ≤ const выступает критерием локальной оптимальности [с. 8].
+7. Коэффициент удельной стоимости эксперта α скачкообразно возрастает втрое (с ~0.08 до ~0.27) при переходе границы m=4/5 из-за смены режима CUDA graph [с. 8].
+
+## Таблица сверки тезисов с оригиналом
+
+| № | Страница | Дословная цитата | Итог сверки |
+|---|---|---|---|
+| 2 | 5 | "evaluated on 925,752 speculative rounds across K in {1...10}, achieving in-sample R2 between 0.9669 and 0.9991" | подтверждено |
+| 5 | 7 | "speedup saturates beyond Lmax > 6 at approximately 2.34x, with average accepted length around 2.1 tokens" | подтверждено |
+| 7 | 8 | "displays a sharp categorical jump at m = 4/5 boundary where alpha increases threefold from ~0.08 to ~0.27" | подтверждено: связано с CUDA graph mode |Проверяю исходник линтера — утверждение черновика об «инвертированном правиле» надо проверить, а не принимать на слово.
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && cat -n tool/moe_tools_mcp.py
+
+     1	"""moe_tools_mcp — инструмент MCP для проверки терминологии статьи по MoE."""
+     2	from __future__ import annotations
+     3	
+     4	import json
+     5	import re
+     6	import sys
+     7	import os
+     8	from pathlib import Path
+     9	
+    10	try:
+    11	    from mcp.server.fastmcp import FastMCP
+    12	except ImportError:
+    13	    try:
+    14	        from mcp.server.mcpserver import MCPServer as FastMCP
+    15	    except ImportError:
+    16	        class FastMCP:     # type: ignore[no-redef]
+    17	            def __init__(self, name: str) -> None:
+    18	                self.name = name
+    19	            def tool(self):
+    20	                return lambda f: f
+    21	            def run(self) -> None:
+    22	                sys.exit("нет пакета mcp")
+    23	
+    24	if sys.platform == "win32":
+    25	    for _stream in (sys.stdin, sys.stdout, sys.stderr):
+    26	        try:
+    27	            _stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+    28	        except Exception:
+    29	            pass
+    30	
+    31	mcp = FastMCP("moe-tools")
+    32	
+    33	RULES: list[tuple[str, str]] = [
+    34	    (r"\bMoe\b|\bmoe\b", "Аббревиатура Mixture-of-Experts пишется строго как MoE."),
+    35	    (r"целевая.*draft|draft.*целевая", "Конфликт терминов: draft — это черновая модель, а не целевая (target)."),
+    36	    (r"Qwen.*draft|draft.*Qwen", "Ошибка ролей: Qwen выступает как целевая модель, а не draft.")
+    37	]
+    38	
+    39	def lint_moe(text: str) -> list[dict]:
+    40	    found = []
+    41	    for number, line in enumerate(text.splitlines(), start=1):
+    42	        if line.lstrip().startswith(("%", "```", "|", "#")):      
+    43	            continue
+    44	        for pattern, note in RULES:
+    45	            for m in re.finditer(pattern, line, flags=re.IGNORECASE):
+    46	                found.append({"line": number, "text": m.group(0), "note": note})
+    47	    return found
+    48	
+    49	@mcp.tool()
+    50	def moe_lint(path: str) -> str:
+    51	    """Проверить текст черновика статьи по MoE на корректность терминологии предметной области.
+    52	    Вызывать для проверки черновиков перед сдачей результата критиком.
+    53	    path — путь к файлу .md или .txt относительно папки проекта.
+    54	    Возвращает JSON со списком замечаний. Файл не меняется."""
+    55	    f = Path(path).expanduser()
+    56	    if not f.is_file():
+    57	        return json.dumps({"error": f"нет файла {path}"}, ensure_ascii=False)
+    58	    found = lint_moe(f.read_text(encoding="utf-8", errors="replace"))
+    59	    return json.dumps({"file": path, "findings": len(found), "items": found[:50]}, ensure_ascii=False, indent=1)
+    60	
+    61	def selftest() -> None:
+    62	    test_path = "test_draft.md"
+    63	    bad_text = "В этой работе исследуется Moe архитектура.\nПри этом Qwen используется как draft модель.\n"
+    64	    Path(test_path).write_text(bad_text, encoding="utf-8")
+    65	    
+    66	    res = json.loads(moe_lint(test_path))
+    67	    os.remove(test_path)
+    68	    
+    69	    if res.get("findings", 0) > 0:
+    70	        print("moe_lint: проверки пройдены; пример замечания:", json.dumps(res["items"][0], ensure_ascii=False))
+    71	        sys.exit(0)
+    72	    else:
+    73	        print("moe_lint: проверки провалены")
+    74	        sys.exit(1)
+    75	
+    76	if __name__ == "__main__":
+    77	    if "--selftest" in sys.argv:
+    78	        selftest()
+    79	    elif "--lint" in sys.argv:          
+    80	        print(moe_lint(sys.argv[sys.argv.index("--lint") + 1]))
+    81	    else:
+    82	        mcp.run()Проверяю: (а) поведение линтера на минимальных примерах, (б) число предложений, (в) формат рецензии в check_review.py.
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && mkdir -p /tmp/lint && printf 'MoE архитектура.\n' > /tmp/lint/a.md && printf 'MOE архитектура.\n' > /tmp/lint/b.md && printf 'Moe архитектура.\n' > /tmp/lint/c.md && printf 'Смесь экспертов архитектура.\n' > /tmp/lint/d.md && for f in a b c d; do echo "--- $f.md: $(cat /tmp/lint/$f.md)"; python3 tool/moe_tools_mcp.py --lint /tmp/lint/$f.md; done
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && python3 - <<'EOF'
+import re
+t=open('bus/draft_1.md',encoding='utf-8').read().splitlines()
+body=t[6]
+s=[x for x in re.split(r'(?<=[.!?])\s+', body.strip()) if x]
+print("предложений в строке 7:", len(s))
+for i,x in enumerate(s,1): print(i, len(x.split()), "слов |", x[:70])
+print("слов всего:", len(body.split()))
+EOF
+echo "=== check_review.py ==="; cat -n checks/check_review.py
+
+--- a.md: MoE архитектура.
+{
+ "file": "/tmp/lint/a.md",
+ "findings": 1,
+ "items": [
+  {
+   "line": 1,
+   "text": "MoE",
+   "note": "Аббревиатура Mixture-of-Experts пишется строго как MoE."
+  }
+ ]
+}
+--- b.md: MOE архитектура.
+{
+ "file": "/tmp/lint/b.md",
+ "findings": 1,
+ "items": [
+  {
+   "line": 1,
+   "text": "MOE",
+   "note": "Аббревиатура Mixture-of-Experts пишется строго как MoE."
+  }
+ ]
+}
+--- c.md: Moe архитектура.
+{
+ "file": "/tmp/lint/c.md",
+ "findings": 1,
+ "items": [
+  {
+   "line": 1,
+   "text": "Moe",
+   "note": "Аббревиатура Mixture-of-Experts пишется строго как MoE."
+  }
+ ]
+}
+--- d.md: Смесь экспертов архитектура.
+{
+ "file": "/tmp/lint/d.md",
+ "findings": 0,
+ "items": []
+}предложений в строке 7: 6
+1 30 слов | Целевой моделью в работе выступает разреженная модель со смесью экспер
+2 21 слов | Черновую модель реализует EAGLE-3 — однослойный декодер, предсказывающ
+3 24 слов | Специфика MoE состоит в том, что стоимость верификации черновика опред
+4 29 слов | Поскольку маршрутизация зависит от токена, при увеличении длины чернов
+5 26 слов | Когда число активируемых экспертов на узле превышает порог m = 4/5, об
+6 18 слов | Поэтому бюджет спекуляции ограничивается L_max ≤ 8, а архитектура долж
+слов всего: 148
+=== check_review.py ===
+     1	import sys
+     2	from pathlib import Path
+     3	
+     4	# Получаем аргументы командной строки из AGENTS.md: review.md и claims.csv
+     5	args = sys.argv[1:]
+     6	review_file = Path(args[0]) if len(args) > 0 else Path("review.md")
+     7	claims_file = Path(args[1]) if len(args) > 1 else Path("claims.csv")
+     8	
+     9	errors = []
+    10	
+    11	# 1. Проверяем существование файла рецензии
+    12	if not review_file.is_file():
+    13	    errors.append(f"Нет файла рецензии: {review_file}")
+    14	else:
+    15	    content = review_file.read_text(encoding="utf-8")
+    16	    # Проверяем наличие ключевых секций по шаблону конференции
+    17	    required_sections = ["краткое изложение", "сильные", "слабые", "рекомендац"]
+    18	    for sec in required_sections:
+    19	        if sec not in content.lower():
+    20	            errors.append(f"В рецензии не найден обязательный раздел или слово: '{sec}'")
+    21	
+    22	# 2. Проверяем файл с утверждениями (claims.csv)
+    23	if not claims_file.is_file():
+    24	    errors.append(f"Нет файла с утверждениями: {claims_file}")
+    25	else:
+    26	    lines = claims_file.read_text(encoding="utf-8").strip().splitlines()
+    27	    # Заголовок + минимум 5 строк с утверждениями
+    28	    if len(lines) < 6:
+    29	        errors.append(f"В файле claims.csv слишком мало строк: {len(lines)} (нужно минимум 5 утверждений + заголовок)")
+    30	
+    31	if errors:
+    32	    print("\n".join(errors))
+    33	    sys.exit(1)
+    34	else:
+    35	    print("принято")
+    36	    sys.exit(0)Сверяю числа с файлами результатов и данными проекта.
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && echo "=== grep 3.3 / 30 млрд / Top-K / L_max / 4/5 ==="; grep -rn "3\.3\|30 млрд\|Top-K\|top-k\|L_max\|Lmax\|4/5" --include=*.md --include=*.csv --include=*.txt --include=*.yaml . | grep -v "^./bus/" | grep -v "^./scenario/run_" | head -40
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && head -3 data/expert_routing_valid.csv; echo "---"; cat "notes/Независимый пересчёт предела ускорения.md"; echo "=== report_hw2 (числа) ==="; grep -n "2\.34\|3\.3\|30 \|4/5\|L_max\|8" reports/report_hw2.md | head -20
+
+=== grep 3.3 / 30 млрд / Top-K / L_max / 4/5 ===
+./reports/отчёт.md:19:Анализ пропускной способности выявил ключевой барьер масштабирования: [[notes/Скачок альфа на границе m=4_5]]. При превышении доли активных экспертов свыше порога 4/5 на узел межузловые коммуникации NVLink становятся узким местом, что ограничивает дальнейший прирост эффективного ускорения при $L_{max} > 6$.
+./reports/report_hw2.md:16:[написано] В методике (файл METHOD.md, зафиксирован в репозитории до первых успешных прогонов) описан договор о схеме данных: обязательные столбцы, отсутствие пустых значений, ожидаемые типы. Также заданы строгие физические инварианты для архитектуры JetMoE-8B: границы слоев, индексов токенов, размерность Top-K и диапазоны ID экспертов. Для тестирования используются синтетические граничные примеры.
+./reports/report_hw2.md:30:| 4 | Размерность Top-K | Модель активирует строго 2 экспертов на каждый токен | Проверка len(experts) != 2 |
+./reports/report_hw2.md:66:| Значение Top-K равно 3 вместо 2; 25-й слой | Внесённая (в expert_routing_broken.csv) | Условие `len(experts) != 2` | results/log_before.txt | results/log_after.txt |
+./results/log_before.txt:1:ВЕРИФИКАЦИЯ ПРОВАЛЕНА: Строка 3: ожидается ровно 2 эксперта (Top-K=2), получено 3
+./tasks/Оценить пределы ускорения MoE Speculative Decoding.md:7:Запрос пользователя: «Рассчитай теоретический и эмпирический предел ускорения спекулятивного декодирования для модели Qwen3Coder-30B-A3B с драфтом EAGLE-3 на бенчмарке SpecBench при бюджете L_max=6, и проверь границу скачка стоимости экспертов.»
+./tasks/Оценить пределы ускорения MoE Speculative Decoding.md:22:Линейная модель верифицирована на SpecBench 925k. Теоретический предел ускорения оракула для Qwen3Coder-30B-A3B составил 2.34x при L_max=6. Обнаружен скачок стоимости экспертов альфа при m=4_5.
+./review.md:10:1. **Пределы спекуляции в MoE:** при увеличении Lmax скорость ускорения быстро насыщается — Oracle принудительно ограничивает среднюю длину черновика (~2.8) даже при Lmax=12.
+./review.md:20:2. **Эмпирическое доказательство пределов спекуляции в MoE.** В отличие от dense-моделей, увеличение бюджета Lmax в MoE приводит к сильному эффекту убывающей отдачи. Oracle принудительно ограничивает среднюю длину черновика, игнорируя доступные большие бюджеты. Это важный практический результат. (Подтверждено claims.csv: строки 3–4)
+./review.md:24:4. **Тщательный анализ факторов стоимости верификации.** В приложении A проведён детальный факторный анализ: ¯Ur — strongest predictor с R²=0.787, скачок α на границе m=4/5 (с ~0.08 до ~0.27), рост связи ¯Ur с TT от 0.20σ до 0.93σ при K=1→10. Объём данных — 925 752 раундов. (Подтверждено claims.csv: строки 10–13)
+./review.md:45:| **Soundness** | 7/10 | Методология в целом корректна, но categorical split m=4/5 — post-hoc, counterfactual simulation — single-sample, нет теоретического доказательства линейной границы. |
+./review.md:59:5. **Зависимость от архитектуры MoE.** Насколько результаты масштабируются на другие MoE-архитектуры (разное число экспертов, top-k, routing strategy)?
+./claims.csv:4:"Коэффициент α скачет с ~0.08 (K≤3) до ~0.27 (K≥4) на границе m=4/5",15,Table A4: α=0.0839 при K=1, α=0.2675 при K=4; отношение ~3.2,подтверждено
+./claims.csv:5:"Oracle принудительно ограничивает среднюю длину черновика (~2.8) при Lmax=12",7,Section 5.1, Fig. 2: «the Oracle forcibly caps the average generated draft length at ≈2.8»,подтверждено
+./.venv-w5/lib/python3.14/site-packages/nvidia_cudnn_cu13-9.24.0.43.dist-info/licenses/License.txt:93:3.3 You may, but don’t have to, provide to NVIDIA suggestions, feature requests or other feedback regarding the SDK, including possible enhancements or modifications to the SDK. For any feedback that you voluntarily provide, you hereby grant NVIDIA and its affiliates a perpetual, non-exclusive, worldwide, irrevocable license to use, reproduce, modify, license, sublicense (through multiple tiers of sublicensees), and distribute (through multiple tiers of distributors) it without the payment of any royalties or fees to you. NVIDIA will use feedback at its choice. NVIDIA is constantly looking for ways to improve its products, so you may send feedback to NVIDIA through the developer portal at https://developer.nvidia.com.
+./.venv-w5/lib/python3.14/site-packages/pip/_vendor/distlib/LICENSE.txt:48:    2.3.3           2.3.2       2002-2003   PSF         yes
+./.venv-w5/lib/python3.14/site-packages/pip/_vendor/distlib/LICENSE.txt:49:    2.3.4           2.3.3       2004        PSF         yes
+./.venv-w5/lib/python3.14/site-packages/pyzmq-27.2.0.dist-info/licenses/licenses/LICENSE.zeromq.txt:138:permitted under the terms of Section 3.3).
+./.venv-w5/lib/python3.14/site-packages/pyzmq-27.2.0.dist-info/licenses/licenses/LICENSE.zeromq.txt:154:Sections 3.1, 3.2, 3.3, and 3.4 are conditions of the licenses granted
+./.venv-w5/lib/python3.14/site-packages/pyzmq-27.2.0.dist-info/licenses/licenses/LICENSE.zeromq.txt:185:3.3. Distribution of a Larger Work
+./.venv-w5/lib/python3.14/site-packages/nvidia/cusparselt/LICENSE.txt:93:3.3	You may, but don’t have to, provide to NVIDIA suggestions, feature requests or other feedback regarding the SDK, including possible enhancements or modifications to the SDK. For any feedback that you voluntarily provide, you hereby grant NVIDIA and its affiliates a perpetual, non-exclusive, worldwide, irrevocable license to use, reproduce, modify, license, sublicense (through multiple tiers of sublicensees), and distribute (through multiple tiers of distributors) it without the payment of any royalties or fees to you. NVIDIA will use feedback at its choice. NVIDIA is constantly looking for ways to improve its products, so you may send feedback to NVIDIA through the developer portal at https://developer.nvidia.com.
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:3:20.57,17.77,132.9,1326,0.08474,0.07864,0.0869,0.07017,0.1812,0.05667,0.5435,0.7339,3.398,74.08,0.005225,0.01308,0.0186,0.0134,0.01389,0.003532,24.99,23.41,158.8,1956,0.1238,0.1866,0.2416,0.186,0.275,0.08902,0
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:24:15.34,14.26,102.5,704.4,0.1073,0.2135,0.2077,0.09756,0.2521,0.07032,0.4388,0.7096,3.384,44.91,0.006789,0.05328,0.06446,0.02252,0.03672,0.004394,18.07,19.08,125.1,980.9,0.139,0.5954,0.6305,0.2393,0.4667,0.09946,0
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:39:13.03,18.42,82.61,523.8,0.08983,0.03766,0.02562,0.02923,0.1467,0.05863,0.1839,2.342,1.17,14.16,0.004352,0.004899,0.01343,0.01164,0.02671,0.001777,13.3,22.81,84.46,545.9,0.09701,0.04619,0.04833,0.05013,0.1987,0.06169,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:57:11.52,18.75,73.34,409,0.09524,0.05473,0.03036,0.02278,0.192,0.05907,0.3249,0.9591,2.183,23.47,0.008328,0.008722,0.01349,0.00867,0.03218,0.002386,12.84,22.47,81.81,506.2,0.1249,0.0872,0.09076,0.06316,0.3306,0.07036,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:62:10.17,14.88,64.55,311.9,0.1134,0.08061,0.01084,0.0129,0.2743,0.0696,0.5158,1.441,3.312,34.62,0.007514,0.01099,0.007665,0.008193,0.04183,0.005953,11.02,17.45,69.86,368.6,0.1275,0.09866,0.02168,0.02579,0.3557,0.0802,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:67:14.78,23.94,97.4,668.3,0.1172,0.1479,0.1267,0.09029,0.1953,0.06654,0.3577,1.281,2.45,35.24,0.006703,0.0231,0.02315,0.01184,0.019,0.003224,17.31,33.39,114.6,925.1,0.1648,0.3416,0.3024,0.1614,0.3321,0.08911,0
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:74:17.2,24.52,114.2,929.4,0.1071,0.183,0.1692,0.07944,0.1927,0.06487,0.5907,1.041,3.705,69.47,0.00582,0.05616,0.04252,0.01127,0.01527,0.006299,23.32,33.82,151.6,1681,0.1585,0.7394,0.6566,0.1899,0.3313,0.1339,0
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:75:13.8,15.79,90.43,584.1,0.1007,0.128,0.07789,0.05069,0.1662,0.06566,0.2787,0.6205,1.957,23.35,0.004717,0.02065,0.01759,0.009206,0.0122,0.00313,16.57,20.86,110.3,812.4,0.1411,0.3542,0.2779,0.1383,0.2589,0.103,0
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:80:20.18,23.97,143.7,1245,0.1286,0.3454,0.3754,0.1604,0.2906,0.08142,0.9317,1.885,8.649,116.4,0.01038,0.06835,0.1091,0.02593,0.07895,0.005987,23.37,31.72,170.3,1623,0.1639,0.6164,0.7681,0.2508,0.544,0.09964,0
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:83:13.34,15.86,86.49,520,0.1078,0.1535,0.1169,0.06987,0.1942,0.06902,0.286,1.016,1.535,12.96,0.006794,0.03575,0.0398,0.01383,0.02134,0.004603,15.53,23.19,96.66,614.9,0.1536,0.4791,0.4858,0.1708,0.3527,0.1016,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:86:12,15.65,76.95,443.3,0.09723,0.07165,0.04151,0.01863,0.2079,0.05968,0.2271,1.255,1.441,16.16,0.005969,0.01812,0.02007,0.007027,0.01972,0.002607,13.67,24.9,87.78,567.9,0.1377,0.2003,0.2267,0.07632,0.3379,0.07924,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:88:14.48,21.46,94.25,648.2,0.09444,0.09947,0.1204,0.04938,0.2075,0.05636,0.4204,2.22,3.301,38.87,0.009369,0.02983,0.05371,0.01761,0.02418,0.003249,16.21,29.25,108.4,808.9,0.1306,0.1976,0.3349,0.1225,0.302,0.06846,0
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:104:12.18,20.52,77.22,458.7,0.08013,0.04038,0.02383,0.0177,0.1739,0.05677,0.1924,1.571,1.183,14.68,0.00508,0.006098,0.01069,0.006797,0.01447,0.001532,13.34,32.84,84.58,547.8,0.1123,0.08862,0.1145,0.07431,0.2694,0.06878,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:106:10.49,19.29,67.41,336.1,0.09989,0.08578,0.02995,0.01201,0.2217,0.06481,0.355,1.534,2.302,23.13,0.007595,0.02219,0.0288,0.008614,0.0271,0.003451,11.54,23.31,74.22,402.8,0.1219,0.1486,0.07987,0.03203,0.2826,0.07552,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:113:12.63,20.76,82.15,480.4,0.09933,0.1209,0.1065,0.06021,0.1735,0.0707,0.3424,1.803,2.711,20.48,0.01291,0.04042,0.05101,0.02295,0.02144,0.005891,13.33,25.47,89,527.4,0.1287,0.225,0.2216,0.1105,0.2226,0.08486,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:114:14.26,19.65,97.83,629.9,0.07837,0.2233,0.3003,0.07798,0.1704,0.07769,0.3628,1.49,3.399,29.25,0.005298,0.07446,0.1435,0.02292,0.02566,0.01298,15.3,23.73,107,709,0.08949,0.4193,0.6783,0.1505,0.2398,0.1082,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:118:8.95,15.76,58.74,245.2,0.09462,0.1243,0.09263,0.02308,0.1305,0.07163,0.3132,0.9789,3.28,16.94,0.01835,0.0676,0.09263,0.02308,0.02384,0.005601,9.414,17.07,63.34,270,0.1179,0.1879,0.1544,0.03846,0.1652,0.07722,1
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:121:17.95,20.01,114.2,982,0.08402,0.06722,0.07293,0.05596,0.2129,0.05025,0.5506,1.214,3.357,54.04,0.004024,0.008422,0.02291,0.009863,0.05014,0.001902,20.58,27.83,129.2,1261,0.1072,0.1202,0.2249,0.1185,0.4882,0.06111,0
+./.venv-w5/lib/python3.14/site-packages/sklearn/datasets/data/breast_cancer.csv:122:11.41,10.82,73.34,403.3,0.09373,0.06685,0.03512,0.02623,0.1667,0.06113,0.1408,0.4607,1.103,10.5,0.00604,0.01529,0.01514,0.00646,0.01344,0.002206,12.82,15.97,83.74,510.5,0.1548,0.239,0.2102,0.08958,0.3016,0.08523,1sample_id,token_index,layer_index,active_experts
+1,0,0,"[2, 5]"
+1,0,1,"[0, 7]"
+---
+---
+type: Проверка
+---
+# Независимый пересчёт предела ускорения
+
+Аналитическая верификация формулы предела ускорения методом стохастического кратчайшего пути.
+
+## Связи
+- тип: [[Проверка]]
+- решает: [[Рассчитать предел ускорения оракулом]]
+- проверяет: [[Предел ускорения 2.34x]]
+- даёт: [[Предел ускорения 2.34x]]
+- использует: [[Файл claims.csv]]
+=== report_hw2 (числа) ===
+1:# Отчёт по домашней работе 2 «Проверка»: Сбор данных маршрутизации MoE (JetMoE-8B)
+12:[написано] Исследуется процесс маршрутизации токенов (expert routing) в Mixture of Experts (MoE) моделях на примере компактной архитектуры JetMoE-8B. Проверяется схема и логическая целостность логов маршрутизации, которые собираются в виде CSV-файлов для последующего анализа. Если эти данные будут содержать ошибки (несуществующие слои, отрицательные индексы, неверное число активных экспертов), то все дальнейшие расчеты — например, оценка балансировки нагрузки между GPU — будут математически некорректными.
+16:[написано] В методике (файл METHOD.md, зафиксирован в репозитории до первых успешных прогонов) описан договор о схеме данных: обязательные столбцы, отсутствие пустых значений, ожидаемые типы. Также заданы строгие физические инварианты для архитектуры JetMoE-8B: границы слоев, индексов токенов, размерность Top-K и диапазоны ID экспертов. Для тестирования используются синтетические граничные примеры.
+21:- **Что проверяет:** Строгое соответствие CSV-файла контракту данных и инвариантам модели JetMoE-8B.
+28:| 2 | Ограничение слоев | В архитектуре JetMoE-8B заложено ровно 24 слоя | Проверка layer_index > 23 |
+31:| 5 | Валидность экспертов | В JetMoE-8B всего 8 экспертов (индексы от 0 до 7) | Проверка exp < 0 или exp > 7 |
+41:└── Проверка 5 строгих инвариантов архитектуры JetMoE-8B — закрыта: условные операторы
+51:| Проверка 5 инвариантов | 1 | Написание условий для JetMoE-8B: проверка слоев от 1 до 24 (агент Qwen) | Ошибка на валидных данных (off-by-one error), так как слои нумеруются с 0 | |
+81:## 8. Ограничения
+95:| Разделы 1-3, 5, 7, 8 | `[написано]` | — | — |Уточняю расхождение по L_max и наличие γ в источниках проекта.
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && echo "=== tasks/Оценить ==="; sed -n '1,30p' "tasks/Оценить пределы ускорения MoE Speculative Decoding.md"; echo "=== отчёт.md 15-22 ==="; sed -n '15,22p' reports/отчёт.md; echo "=== γ в проекте ==="; grep -rn "γ\|гамма" --include=*.md notes tasks reports memory | head; echo "=== AGENTS §3 ==="; grep -n "L_max\|NVLink\|4/5" AGENTS.md
+
+=== tasks/Оценить ===
+---
+type: Задача
+status: принята
+---
+# Оценить пределы ускорения MoE Speculative Decoding
+
+Запрос пользователя: «Рассчитай теоретический и эмпирический предел ускорения спекулятивного декодирования для модели Qwen3Coder-30B-A3B с драфтом EAGLE-3 на бенчмарке SpecBench при бюджете L_max=6, и проверь границу скачка стоимости экспертов.»
+
+Готово, когда: в notes/ зафиксированы замеры задержки, модель стоимости и предел ускорения S >= 2.0x; задачи имеют итоги.
+Не входит: переобучение драфт-модели EAGLE-3.
+
+## План
+- Верифицировать линейную модель стоимости верификации
+- Рассчитать предел ускорения оракулом
+
+## Связи
+- тип: [[Задача]]
+
+## Итог
+Принято пользователем: «Результаты и проверку принимаю. Подготовь итоговый отчёт по графу проекта.»
+
+Линейная модель верифицирована на SpecBench 925k. Теоретический предел ускорения оракула для Qwen3Coder-30B-A3B составил 2.34x при L_max=6. Обнаружен скачок стоимости экспертов альфа при m=4_5.
+=== отчёт.md 15-22 ===
+- При бюджете спекуляции $L_{max} = 6$ достигается [[notes/Предел ускорения 2.34x]].
+- Аналитическая верификация через [[notes/Независимый пересчёт предела ускорения]] подтвердила корректность экстремума.
+
+## 4. Системные и аппаратные ограничения
+Анализ пропускной способности выявил ключевой барьер масштабирования: [[notes/Скачок альфа на границе m=4_5]]. При превышении доли активных экспертов свыше порога 4/5 на узел межузловые коммуникации NVLink становятся узким местом, что ограничивает дальнейший прирост эффективного ускорения при $L_{max} > 6$.
+
+## Связи
+- тип: [[Отчёт]]
+=== γ в проекте ===
+=== AGENTS §3 ===
+85:- Граница экспертов m = 4/5 обусловлена аппаратным ограничением шины NVLink при аллокации экспертов по GPU.
+87:- При расчёте теоретического предела ускорения S бюджет спекуляции ограничен L_max <= 8.Все проверки выполнены. Записываю рецензию.
+
+
+  ────────────────────────────────────────
+  ▸ write
+    path bus/review_1.md
+    content: ВЕРДИКТ: отклонено
+
+роль: критик
+раунд: 1
+объект: bus/draft_1.md (черновик генератора, раунд 1)
+дата: 2026-11-29
+
+## Чем проверено
+
+1. Терминология — инструмент `moe_lint` (MCP moe-tools), вызов `moe_lint(path="bus/draft_1.md")`.
+   Вывод: `findings: 10`. Распределение: строка 3 — 1, строка 7 — 2, строка 11 — 7.
+   Все 10 — по правилу «Аббревиатура Mixture-of-Experts пишется строго как MoE», кроме одного
+   на строке 11 («Ошибка ролей: Qwen выступает как целевая модель, а не draft»).
+
+2. Проверка самого инструмента (слова черновика о качестве работы не принимаются):
+   `python3 tool/moe_tools_mcp.py --lint /tmp/lint/{a,b,c,d}.md`
+   - `MoE архитектура.` → findings: 1 (text: "MoE")
+   - `MOE архитектура.` → findings: 1 (text: "MOE")
+   - `Moe архитектура.` → findings: 1 (text: "Moe")
+   - `Смесь экспертов архитектура.` → findings: 0
+   Причина видна в исходнике `tool/moe_tools_mcp.py:34`: `r"\bMoe\b|\bmoe\b"` при
+   `re.IGNORECASE` (строка 45) — правило ловит и нормативное «MoE».
+   Вывод: 9 из 10 замечаний линтера — ложные срабатывания; замечание «Ошибка ролей» на
+   строке 11 вызвано текстом самого примечания («draft» рядом с Qwen), а не статьёй.
+   В тексте статьи (строка 7) «MoE» написано верно — править написание не нужно.
+
+3. Числа — сверка с файлами результатов и заметками проекта:
+   - «30 млрд общих параметров, 3.3 млрд активных на токен» — совпадает с
+     `notes/Qwen3Coder-30B-A3B.md` («30 млрд общих параметров, 3.3 млрд активных параметров на токен»). Подтверждено.
+   - «m = 4/5» — совпадает с `AGENTS.md:85`, `notes/Скачок альфа на границе m=4_5.md`,
+     `claims.csv` строка 4. Подтверждено.
+   - «L_max ≤ 8» — в `AGENTS.md:87` есть как ограничение расчёта, но НЕ подтверждается
+     результатами: `tasks/Оценить пределы ускорения MoE Speculative Decoding.md` — «предел
+     ускорения оракула ... составил 2.34x при L_max=6»; `reports/отчёт.md:19` — «ограничивает
+     дальнейший прирост ... при $L_{max} > 6$». Не подтверждено (см. замечание 2).
+   - «γ токенов-кандидатов» — `grep -rn "γ\|гамма" notes tasks reports memory` → пусто.
+     Символ в проекте не определён (см. замечание 4).
+   - «top-k экспертов» — числа нет, противоречий нет. `data/expert_routing_valid.csv` и
+     `results/log_before.txt` (Top-K=2) относятся к JetMoE-8B, а не к Qwen3Coder — на черновик не влияет.
+
+4. Объём и содержание — `python3` (разбиение по `(?<=[.!?])\s+`): в строке 7 ровно 6 предложений
+   (30/21/24/29/26/18 слов), 148 слов. Требование «4–6 предложений» выполнено.
+   Все три содержательных элемента задачи присутствуют: роль целевой модели (Qwen3Coder-30B-A3B),
+   роль черновой модели (EAGLE-3), проблема роста числа активируемых экспертов при росте L.
+   Путаницы draft/target нет: Qwen — целевая, EAGLE-3 — черновая.
+
+5. `checks/check_review.py` к этой рецензии не применим: скрипт проверяет `review.md` по шаблону
+   конференции (разделы «краткое изложение», «сильные», «слабые», «рекомендац») и `claims.csv`,
+   а не файлы шины. Формат рецензии — по заданию сценария.
+
+## Замечания
+
+1. Строки 9–11 — в сдаваемом файле присутствует блок «Служебное примечание (не часть статьи)».
+   Задача требует раздел статьи из 4–6 предложений; служебный блок не является текстом статьи,
+   содержит самооценку инструмента и разбор ложных срабатываний. Он же — источник 7 из 10
+   замечаний линтера (в нём буквально выписаны «MOE», «Moe», «moe»). Блок подлежит удалению;
+   претензии к линтеру в текст статьи не входят.
+
+2. Строка 7, предложение 6 — «Поэтому бюджет спекуляции ограничивается L_max ≤ 8».
+   Число 8 не подтверждается файлами результатов проекта: расчёт выполнен при L_max=6
+   (`tasks/Оценить пределы ускорения MoE Speculative Decoding.md`), насыщение зафиксировано при
+   L_max > 6 (`reports/отчёт.md:19`). В `AGENTS.md:87` L_max ≤ 8 — ограничение постановки расчёта,
+   а не следствие барьера m=4/5. Связка «Поэтому» — неверный вывод: из барьера экспертов
+   следует насыщение ускорения, а не граница 8.
+
+3. Строка 7, предложение 5 — «обмен по NVLink становится узким местом» подано как причина скачка
+   при m = 4/5. Это согласуется с `AGENTS.md:85` и `reports/отчёт.md:19`, но противоречит
+   верифицированному утверждению `claims.csv` строка 4 и `memory/L2.md` тезис 7 (сверено с
+   Table A4, с. 15): скачок α с ~0.08 до ~0.27 объясняется сменой режима CUDA graph.
+   Утверждение о механизме дано без пометки источника; нужно либо сослаться, либо снять
+   причинное объяснение.
+
+4. Строка 7, предложение 2 — «Черновую модель реализует EAGLE-3»: «реализует» означает
+   реализацию, а не роль в схеме; корректно «черновой моделью выступает EAGLE-3».
+   Там же символ γ введён без определения и без значения — в файлах проекта γ не встречается
+   (`grep` пуст), `notes/EAGLE-3.md` длину черновика не задаёт.
+
+## Что проверено и претензий не вызывает
+
+- Регистр «MoE» в тексте статьи — верный; замечания линтера по строкам 3 и 7 ложные.
+- Роли моделей не перепутаны, терминология «целевая / черновая модель» выдержана.
+- Числа 30 млрд, 3.3 млрд, m = 4/5 сверены с заметками и claims.csv.
+- Объём 6 предложений — в пределах 4–6.
+
+рецензия записана
+
+
+Created bus/review_1.md (85 lines)
+
+
+  ────────────────────────────────────────
+  ▸ shell
+    command: cd /home/aidaricus/sd_moe_research && head -1 bus/review_1.md | cat -A | head -1; wc -l bus/review_1.md; tail -1 bus/review_1.md
+
+M-PM-^RM-PM-^UM-PM- M-PM-^TM-PM-^XM-PM-^ZM-PM-": M-PM->M-QM-^BM-PM-:M-PM-;M-PM->M-PM-=M-PM-5M-PM-=M-PM->$
+85 bus/review_1.md
+рецензия записана**ВЕРДИКТ: отклонено** — `bus/review_1.md` записан (85 строк, первая строка ровно `ВЕРДИКТ: отклонено`).
+
+Чем проверено:
+- `moe_lint` → 10 findings; минимальные примеры через `python3 tool/moe_tools_mcp.py --lint` показали, что правило `\bMoe\b|\bmoe\b` + `IGNORECASE` (`tool/moe_tools_mcp.py:34,45`) ловит и нормативное «MoE» → 9 из 10 замечаний ложные, в статье регистр верный.
+- Числа: 30 млрд / 3.3 млрд / m=4/5 подтверждены (`notes/Qwen3Coder-30B-A3B.md`, `claims.csv`); **L_max ≤ 8 не подтверждён** — результаты проекта дают 2.34x при L_max=6 и насыщение при L_max>6.
+- Объём: 6 предложений (148 слов) — в норме; все три элемента задачи раскрыты, роли draft/target не перепутаны.
+
+Замечания: (1) строки 9–11 — служебное примечание внутри сдаваемого файла; (2) стр. 7, предл. 6 — «Поэтому … L_max ≤ 8» не следует из результатов; (3) стр. 7, предл. 5 — механизм NVLink противоречит `claims.csv` стр. 4 (CUDA graph); (4) стр. 7, предл. 2 — «реализует» + неопределённый γ.
+
+рецензия записана
+
+  ─── AI4Science ───────────────────────────────────────────────
+    ИИ-ассистент исследователя
+    Инференс  →  Контекст  →  Верификация
+  ─────────────────────────────────────────────────────────────
+    Модель:    deepseek-v4-flash/latest (Yandex AI Studio)
+    Контекст:  1M токенов, сжатие истории при 99k
+    Режим:     auto
+    Lean 4:    подключён (https://scilibai.ru/grag)
+    Бюджет:    448,434 / 3,000,000 токенов сегодня
+  ─────────────────────────────────────────────────────────────
+    Курс ШАД «ИИ-ассистенты для исследователя. AI4Science»
+    Модель:    /model <алиас> — qwen qwen235 deepseek gptoss junior
+    Команды:   /status  /mode <режим>  /plan <задача>  /compact  /help  /exit
+
